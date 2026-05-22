@@ -21,8 +21,8 @@ from event_storage.models.reference import (
 def populate_sample_data():
     """Add sample signals, events, and annotations."""
     with SessionLocal() as db:
-        print("Initializing reference data...")
-        reference.initialize_reference_data(db)
+        print("Initializing reference vocabulary...")
+        reference.initialize_reference_vocabulary(db)
 
         print("Creating sample signals...")
 

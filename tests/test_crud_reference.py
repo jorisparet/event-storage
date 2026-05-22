@@ -3,6 +3,7 @@
 from conftest import make_signal
 
 from event_storage import crud
+from event_storage.vocabulary import VocabularyConfig
 
 
 class TestSignalCrud:
@@ -171,11 +172,69 @@ class TestStatusCrud:
         assert s1.status_id == s2.status_id
 
 
-class TestInitializeReferenceData:
+class TestInitializeReferenceVocabulary:
     def test_idempotent(self, db):
-        crud.reference.initialize_reference_data(db)
-        crud.reference.initialize_reference_data(db)
+        crud.reference.initialize_reference_vocabulary(db)
+        crud.reference.initialize_reference_vocabulary(db)
         assert len(crud.reference.get_criticalities(db)) == 3
         assert len(crud.reference.get_categories(db)) == 5
         assert len(crud.reference.get_methods(db)) == 3
         assert len(crud.reference.get_statuses(db)) == 3
+
+    def test_initialize_reference_vocabulary_accepts_custom_vocabulary(self, db):
+        vocabulary = {
+            "criticalities": [
+                {"level": "Info"},
+                {"level": "Warning"},
+            ],
+            "categories": [
+                {"name": "Custom"},
+            ],
+            "statuses": [
+                {"name": "Open"},
+            ],
+        }
+
+        crud.reference.initialize_reference_vocabulary(db, vocabulary=vocabulary)
+
+        assert crud.reference.get_criticality_by_level(db, "Info") is not None
+        assert crud.reference.get_criticality_by_level(db, "High") is None
+        assert crud.reference.get_category_by_name(db, "Custom") is not None
+        assert crud.reference.get_status_by_name(db, "Open") is not None
+
+    def test_initialize_reference_vocabulary_from_json_file(self, db, tmp_path):
+        vocabulary_path = tmp_path / "vocabulary.json"
+        vocabulary_path.write_text(
+            """
+            {
+            "criticalities": [
+                {"level": "Info", "description": "Informational event"},
+                {"level": "Warning", "description": "Event requiring attention"}
+            ],
+            "categories": [
+                {"name": "Custom", "description": "Custom category"}
+            ],
+            "statuses": [
+                {"name": "Open", "description": "Open event"}
+            ]
+            }
+            """
+        )
+
+        vocabulary = VocabularyConfig.from_json(vocabulary_path)
+
+        crud.reference.initialize_reference_vocabulary(db, vocabulary=vocabulary)
+
+        info = crud.reference.get_criticality_by_level(db, "Info")
+        warning = crud.reference.get_criticality_by_level(db, "Warning")
+        category = crud.reference.get_category_by_name(db, "Custom")
+        status = crud.reference.get_status_by_name(db, "Open")
+
+        assert info is not None
+        assert info.description == "Informational event"
+        assert warning is not None
+        assert warning.description == "Event requiring attention"
+        assert category is not None
+        assert category.description == "Custom category"
+        assert status is not None
+        assert status.description == "Open event"

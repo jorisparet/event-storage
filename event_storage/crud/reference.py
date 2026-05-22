@@ -1,9 +1,10 @@
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from event_storage.vocabulary import DEFAULT_VOCABULARY, VocabularyConfig
 from event_storage.models.reference import (
     AnnotationType,
     Category,
@@ -427,61 +428,65 @@ def get_or_create_status(
 
 
 # ============================================================================
-# Initialize Reference Data
+# Initialize Reference Vocabulary
 # ============================================================================
 
 
-def initialize_reference_data(db: Session) -> None:
-    """Initialize all reference tables with default data."""
-    if not get_annotation_type_by_name(db, "2D"):
-        create_annotation_type(db, "2D", "2D bounding boxes, polygons, and masks")
-    if not get_annotation_type_by_name(db, "3D"):
-        create_annotation_type(db, "3D", "3D bounding boxes, polygons, and masks")
+def initialize_reference_vocabulary(
+    db: Session,
+    vocabulary: VocabularyConfig | dict[str, Any] | None = None,
+) -> None:
+    """Initialize reference tables from a vocabulary configuration.
 
-    if not get_metadata_type_by_name(db, "IR"):
-        create_metadata_type(db, "IR", "Infrared data")
-    if not get_metadata_type_by_name(db, "Pulse"):
-        create_metadata_type(db, "Pulse", "Plasma state data")
-    if not get_metadata_type_by_name(db, "StrikeLine"):
-        create_metadata_type(db, "StrikeLine", "Strike line description")
+    If no vocabulary is provided, the package default vocabulary is used.
+    Custom vocabularies are inserted as provided; they are not merged with
+    DEFAULT_VOCABULARY.
+    """
+    if vocabulary is None:
+        vocabulary_config = DEFAULT_VOCABULARY
+    else:
+        vocabulary_config = VocabularyConfig.model_validate(vocabulary)
 
-    if not get_criticality_by_level(db, "Low"):
-        create_criticality(db, "Low", "Low priority event")
-    if not get_criticality_by_level(db, "Medium"):
-        create_criticality(db, "Medium", "Medium priority event")
-    if not get_criticality_by_level(db, "High"):
-        create_criticality(db, "High", "High priority event")
-
-    if not get_category_by_name(db, "ufo"):
-        create_category(db, "ufo", "Moving particle in the vessel")
-    if not get_category_by_name(db, "hotspot"):
-        create_category(db, "hotspot", "Localised overheating")
-    if not get_category_by_name(db, "arcing"):
-        create_category(db, "arcing", "Electrical arcing event")
-    if not get_category_by_name(db, "strike line"):
-        create_category(db, "strike line", "Plasma strike line")
-    if not get_category_by_name(db, "unknown"):
-        create_category(db, "unknown", "Uncategorised event")
-
-    if not get_method_by_name(db, "Manual"):
-        create_method(db, name="Manual", is_manual=True, description="Human annotation")
-    if not get_method_by_name(db, "Automatic"):
-        create_method(
-            db, name="Automatic", is_manual=False, description="Algorithm detection"
-        )
-    if not get_method_by_name(db, "Auto-Validated"):
-        create_method(
+    for entry in vocabulary_config.annotation_types:
+        get_or_create_annotation_type(
             db,
-            name="Auto-Validated",
-            is_manual=True,
-            description="Algorithm detection with human validation",
+            name=entry.name,
+            description=entry.description,
         )
 
-    if not get_status_by_name(db, "New"):
-        create_status(db, "New", "Newly created event")
-    if not get_status_by_name(db, "Reviewed"):
-        create_status(db, "Reviewed", "Event has been reviewed")
-    if not get_status_by_name(db, "Validated"):
-        create_status(db, "Validated", "Event has been validated")
+    for entry in vocabulary_config.metadata_types:
+        get_or_create_metadata_type(
+            db,
+            name=entry.name,
+            description=entry.description,
+        )
 
-    print("Reference data initialized successfully!")
+    for entry in vocabulary_config.criticalities:
+        get_or_create_criticality(
+            db,
+            level=entry.level,
+            description=entry.description,
+        )
+
+    for entry in vocabulary_config.categories:
+        get_or_create_category(
+            db,
+            name=entry.name,
+            description=entry.description,
+        )
+
+    for entry in vocabulary_config.methods:
+        get_or_create_method(
+            db,
+            name=entry.name,
+            is_manual=entry.is_manual,
+            description=entry.description,
+            configuration=entry.configuration,
+        )
+
+    for entry in vocabulary_config.statuses:
+        get_or_create_status(
+            db,
+            name=entry.name,
+            description=entry.description,
+        )

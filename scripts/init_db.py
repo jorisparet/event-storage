@@ -1,4 +1,4 @@
-"""Initialize the database with tables and reference data."""
+"""Initialize the database with tables and reference vocabulary."""
 
 from event_storage.database import engine, SessionLocal
 from event_storage.base import Base
@@ -19,14 +19,14 @@ from event_storage.crud import reference
 
 
 def init_database():
-    """Create all tables and populate reference data."""
+    """Create all tables and populate reference vocabulary."""
     print("Creating database tables...")
     Base.metadata.create_all(engine)
     print("Tables created successfully!")
 
-    print("\nInitializing reference data...")
+    print("\nInitializing reference vocabulary...")
     with SessionLocal() as session:
-        reference.initialize_reference_data(session)
+        reference.initialize_reference_vocabulary(session)
 
     print("\nDatabase initialization complete!")
 
